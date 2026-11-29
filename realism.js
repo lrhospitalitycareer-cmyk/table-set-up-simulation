@@ -80,8 +80,8 @@ const css = `
 .runner-h{height:46px!important;top:257px!important;}
 .runner-v{width:46px!important;left:377px!important;}
 .bin.stack>.item+.item{margin-left:-112px!important;}
-#guide-salt{left:-24px!important;top:-4px!important;}
-#guide-pepper{right:-24px!important;top:-4px!important;}
+#guide-salt{left:-31px!important;top:7px!important;}
+#guide-pepper{right:-31px!important;top:7px!important;}
 
 #standards{color:#d9c28b;font-size:13px;line-height:1.6;text-align:center;
   background:rgba(255,255,255,.04);border:1px solid rgba(201,168,76,.2);border-radius:14px;padding:8px 14px;}
@@ -92,8 +92,8 @@ const st = document.createElement('style'); st.textContent = css; document.head.
 const ins = document.getElementById('instructions');
 if (ins) {
   const s = document.createElement('div'); s.id = 'standards';
-  s.innerHTML = '<b>Standard cover:</b> Service plate centred · Fork left · Knife right (blade toward plate) · Spoon right of knife · ' +
-    'Glass above knife tip · B&amp;B plate top-left · Napkin on plate';
+  s.innerHTML = '<b>Standard cover:</b> Service plate centred · Fork left of plate · Knife right (blade toward plate) · Spoon right of knife · ' +
+    'Glass above knife tip · B&amp;B plate left of the fork (same level) · Napkin on plate';
   ins.after(s);
 }
 
@@ -163,7 +163,7 @@ const L = {
   knife:  { x: 217.5, y:  92, w:  43, h: 131 },
   spoon:  { x: 264.5, y:  92, w:  43, h: 131 },
   glass:  { x: 217.5, y: -30, w:  81, h: 100 },
-  bread:  { x:  22.5, y: -17, w:  78, h:  78, circle: true }
+  bread:  { x: -50,   y:  92, w:  78, h:  78, circle: true }
 };
 const rot = (x, y, s) => { const dx = x - 120, dy = y - 120;
   return s === 'top' ? { x: 120 - dx, y: 120 - dy } : s === 'left' ? { x: 120 - dy, y: 120 + dx }
@@ -190,6 +190,17 @@ buildCovers = function () {
 };
 /* ---- photos: white background is cut out automatically, then trimmed ---- */
 const HAS = {}, PHOTO = {};
+const FIT = ['fork', 'salt', 'pepper'];
+function refreshItems(k) {                          // photo arrived after items were built: swap it in
+  if (typeof items === 'undefined') return;
+  Object.values(items).forEach(it => {
+    if (it.placed) return;
+    const m = k.indexOf('napkin') === 0 ? it.type === 'napkin' && it.fold === +k.slice(6) : it.type === k;
+    if (!m) return;
+    if (it.type !== 'napkin') { it.el.style.width = SZ[it.type].w + 'px'; it.el.style.height = SZ[it.type].h + 'px'; it.el.innerHTML = SVG_FN[it.type](); }
+    else it.el.innerHTML = svgNapkin(it.fold);
+  });
+}
 function cutout(im) {
   const M = 480, sc = Math.min(1, M / Math.max(im.width, im.height));
   const w = Math.round(im.width * sc), h = Math.round(im.height * sc);
@@ -223,6 +234,13 @@ function cutout(im) {
     let u = 'images/' + k + '.png';
     try { u = cutout(im) || u; } catch (e) {}       // opened as a local file? cutout is skipped
     PHOTO[k] = u; HAS[k] = 1; applyScenery(k);
+    if (FIT.indexOf(k) > -1) {                      // size the item box to the photo's own proportions
+      const t = new Image();
+      t.onload = () => { const r = t.naturalWidth / t.naturalHeight;
+        if (r > 0) SZ[k] = { w: Math.round(SZ[k].h * r), h: SZ[k].h };
+        refreshItems(k); };
+      t.src = u;
+    } else refreshItems(k);
   };
   im.src = 'images/' + k + '.png';
 });

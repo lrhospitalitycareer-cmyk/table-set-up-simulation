@@ -80,8 +80,8 @@ const css = `
 .runner-h{height:46px!important;top:257px!important;}
 .runner-v{width:46px!important;left:377px!important;}
 .bin.stack>.item+.item{margin-left:-112px!important;}
-#guide-salt{left:-31px!important;top:7px!important;}
-#guide-pepper{right:-31px!important;top:7px!important;}
+#guide-salt{left:-10px!important;top:7px!important;}
+#guide-pepper{right:-10px!important;top:7px!important;}
 
 #standards{color:#d9c28b;font-size:13px;line-height:1.6;text-align:center;
   background:rgba(255,255,255,.04);border:1px solid rgba(201,168,76,.2);border-radius:14px;padding:8px 14px;}
@@ -154,7 +154,7 @@ svgNapkin = f => origNap(f).replace('>', '>' + NDEFS).replace(/#f0ece3/g, 'url(#
 
 /* ---- standards layout (BOTTOM seat coords; others rotated) ---- */
 SZ.fork = SZ.knife = SZ.spoon = { w: 43, h: 131 };
-SZ.glass = { w: 81, h: 100 }; SZ.bread = { w: 78, h: 78 }; SZ.napkin = { w: 127, h: 127 };
+SZ.glass = { w: 81, h: 100 }; SZ.bread = { w: 72, h: 72 }; SZ.napkin = { w: 127, h: 127 };
 SZ.salt = SZ.pepper = { w: 38, h: 59 };
 const L = {
   plate:  { x: 120,   y:  92, w: 140, h: 140, circle: true },
@@ -163,7 +163,7 @@ const L = {
   knife:  { x: 217.5, y:  92, w:  43, h: 131 },
   spoon:  { x: 264.5, y:  92, w:  43, h: 131 },
   glass:  { x: 217.5, y: -30, w:  81, h: 100 },
-  bread:  { x: -50,   y:  92, w:  78, h:  78, circle: true }
+  bread:  { x: -50,   y:  92, w:  72, h:  72, circle: true }
 };
 const rot = (x, y, s) => { const dx = x - 120, dy = y - 120;
   return s === 'top' ? { x: 120 - dx, y: 120 - dy } : s === 'left' ? { x: 120 - dy, y: 120 + dx }
@@ -237,7 +237,7 @@ function cutout(im) {
     if (FIT.indexOf(k) > -1) {                      // size the item box to the photo's own proportions
       const t = new Image();
       t.onload = () => { const r = t.naturalWidth / t.naturalHeight;
-        if (r > 0) SZ[k] = { w: Math.round(SZ[k].h * r), h: SZ[k].h };
+        if (r > 0) { let w = Math.round(SZ[k].h * r); if (k !== 'fork') w = Math.min(w, 40); SZ[k] = { w, h: SZ[k].h }; }
         refreshItems(k); };
       t.src = u;
     } else refreshItems(k);
@@ -343,4 +343,150 @@ backToTray = function (id) {
   playDrop();
 };
 document.querySelectorAll('#start-screen li,#instructions').forEach(e => { e.innerHTML = e.innerHTML.replace(/tray/g, 'side station'); });
+
+/* =====================================================================
+   v3 — smooth touch dragging, sideways-swipe tray, mobile performance
+   ===================================================================== */
+(function () {
+const css3 = `
+body.dragging-active{overflow-x:hidden!important;overflow-y:auto!important;}
+.item,.nap-card{-webkit-touch-callout:none;}
+.item.dragging{filter:none!important;}
+#tray-progress,.tray-fade,#tray-hint{display:none;}
+@media(max-width:768px){
+  #tray-section{position:relative;overflow:hidden!important;}
+  #tray.station{overflow-x:auto!important;overflow-y:hidden!important;-webkit-overflow-scrolling:touch;
+    overscroll-behavior-x:contain;scrollbar-width:none;padding-bottom:10px;}
+  #tray.station::-webkit-scrollbar{display:none;}
+  /* items: swipe sideways scrolls the tray, drag up/down lifts the item */
+  .item,.nap-card{touch-action:pan-x!important;}
+  /* cheaper rendering: no stacked filters inside the scrolling tray */
+  #tray .item img,#tray .item svg{filter:none!important;}
+  .item.placed img,.item.placed svg{filter:drop-shadow(1px 2px 2px rgba(0,0,0,.35))!important;}
+  /* always-on full-screen blur layers are what makes iOS/Android stutter */
+  #scroll-indicator{backdrop-filter:none!important;-webkit-backdrop-filter:none!important;animation:none!important;}
+  body.dragging-active #scroll-indicator{display:none;}
+  #start-screen,#result-modal{backdrop-filter:none!important;-webkit-backdrop-filter:none!important;background:rgba(3,8,18,.95)!important;}
+  #tray-progress{display:block;height:4px;margin:8px 12% 0;border-radius:3px;background:rgba(255,255,255,.14);overflow:hidden;}
+  #tray-progress i{display:block;height:100%;width:30%;border-radius:3px;background:linear-gradient(90deg,#ecd37a,#c9a84c);will-change:transform;}
+  .tray-fade{display:flex;position:absolute;top:46px;bottom:22px;width:34px;align-items:center;justify-content:center;
+    pointer-events:none;z-index:6;opacity:0;transition:opacity .2s;color:#f0d894;font-size:22px;font-weight:700;}
+  #tray-fade-l{left:0;background:linear-gradient(90deg,rgba(26,39,68,.97),rgba(26,39,68,0));}
+  #tray-fade-r{right:0;background:linear-gradient(270deg,rgba(26,39,68,.97),rgba(26,39,68,0));}
+  #tray-section.can-left #tray-fade-l,#tray-section.can-right #tray-fade-r{opacity:1;}
+  #tray-hint{display:block;text-align:center;color:#b9a876;font-size:10px;letter-spacing:.5px;margin:-6px 0 8px;}
+  #tray-hint.gone{display:none;}
+}`;
+const st3 = document.createElement('style'); st3.textContent = css3; document.head.appendChild(st3);
+
+/* ---- sideways tray cues (pointer-events:none, so they never block picking up or dropping) ---- */
+const tr = document.getElementById('tray'), sec = document.getElementById('tray-section');
+const mq = window.matchMedia('(max-width:768px)');
+let prog, bar, hint;
+if (tr && sec) {
+  const mk = (tag, id, html) => { const d = document.createElement(tag); d.id = id; if (html) d.innerHTML = html; return d; };
+  sec.appendChild(mk('div', 'tray-fade-l', '‹')); sec.appendChild(mk('div', 'tray-fade-r', '›'));
+  sec.querySelectorAll('div[id^="tray-fade"]').forEach(d => d.className = 'tray-fade');
+  const ttl = document.getElementById('tray-title');
+  hint = mk('div', 'tray-hint', 'swipe sideways ↔ &nbsp;·&nbsp; drag an item up to the table');
+  if (ttl) ttl.after(hint);
+  prog = mk('div', 'tray-progress', '<i></i>'); bar = prog.firstChild; tr.after(prog);
+  let tick = false;
+  const upd = () => { if (tick) return; tick = true; requestAnimationFrame(() => { tick = false;
+    const max = tr.scrollWidth - tr.clientWidth, x = tr.scrollLeft, can = mq.matches && max > 4;
+    sec.classList.toggle('can-left', can && x > 4); sec.classList.toggle('can-right', can && x < max - 4);
+    prog.style.visibility = can ? 'visible' : 'hidden';
+    if (can) { const tw = prog.clientWidth, th = Math.max(26, tw * tr.clientWidth / tr.scrollWidth);
+      bar.style.width = th + 'px'; bar.style.transform = 'translate3d(' + ((tw - th) * (x / max)) + 'px,0,0)'; } }); };
+  tr.addEventListener('scroll', () => { upd(); if (tr.scrollLeft > 10 && hint) hint.classList.add('gone'); }, { passive: true });
+  window.addEventListener('resize', upd); window.addEventListener('load', () => setTimeout(upd, 300));
+  const popOld = populateTray;
+  populateTray = function () { popOld(); tr.scrollLeft = 0; if (hint) hint.classList.remove('gone'); setTimeout(upd, 60); setTimeout(upd, 600); };
+  window.__trayUpd = upd;
+}
+
+/* ---- smooth drag: transform-only movement, one rAF per frame, cached snap targets ---- */
+if (!window.PointerEvent) return;                    // very old browsers keep the original drag code
+let D = null, P = null;
+const tableScale = () => { const t = document.getElementById('table'); const r = t.getBoundingClientRect(); return (r.width / t.offsetWidth) || 1; };
+
+function nearest(d) {
+  const cx = d.x + (0.5 - d.fx) * d.w * d.s, cy = d.y + (0.5 - d.fy) * d.h * d.s - (window.scrollY - d.sy0);
+  const R = SNAP_R * Math.max(0.7, d.s); let best = null, bd = R;
+  for (const c of d.cands) { const k = Math.hypot(cx - c.x, cy - c.y); if (k < bd) { bd = k; best = c; } }
+  return best;
+}
+function paint(d) {
+  const X = d.x - d.fx * d.w * d.s, Y = d.y - d.fy * d.h * d.s;
+  d.el.style.transform = 'translate3d(' + X + 'px,' + Y + 'px,0) scale(' + d.s + ')';
+}
+function frame() {
+  if (!D) return; D.raf = 0; paint(D);
+  const b = nearest(D), g = b ? b.gid : null;
+  if (g !== D.hl) { clearHL(); if (b) b.g.el.classList.add('snap-active'); D.hl = g; }
+}
+function beginDrag(e, id, sx, sy) {
+  const item = items[id], el = document.getElementById(id); if (!item || !el) return;
+  const r = el.getBoundingClientRect(), w = el.offsetWidth, h = el.offsetHeight, s = tableScale();
+  const cands = [];
+  Object.entries(guides).forEach(([gid, g]) => {
+    if (placedItems[gid] || item.type !== g.type) return;
+    if (item.type === 'napkin' && item.fold < 3) return;
+    const gr = g.el.getBoundingClientRect(); cands.push({ gid, g, x: gr.left + gr.width / 2, y: gr.top + gr.height / 2 });
+  });
+  D = { id, el, w, h, s, cands, pid: e.pointerId, hl: null, raf: 0, x: e.clientX, y: e.clientY, sy0: window.scrollY,
+        fx: r.width ? Math.min(1, Math.max(0, (sx - r.left) / r.width)) : .5, fy: r.height ? Math.min(1, Math.max(0, (sy - r.top) / r.height)) : .5 };
+  if (hint) hint.classList.add('gone');
+  document.body.classList.add('dragging-active'); el.classList.add('dragging');
+  Object.assign(el.style, { position: 'fixed', left: '0px', top: '0px', margin: '0', zIndex: '9999', transformOrigin: '0 0', willChange: 'transform' });
+  document.body.appendChild(el); paint(D);
+  try { el.setPointerCapture(e.pointerId); } catch (_) {}
+  window.addEventListener('pointermove', dMove, { passive: false });
+  window.addEventListener('pointerup', dEnd, { passive: false });
+  window.addEventListener('pointercancel', dEnd, { passive: false });
+}
+function dMove(e) {
+  if (!D || e.pointerId !== D.pid) return;
+  if (e.cancelable) e.preventDefault();
+  D.x = e.clientX; D.y = e.clientY; if (!D.raf) D.raf = requestAnimationFrame(frame);
+}
+function dEnd(e) {
+  if (!D || e.pointerId !== D.pid) return;
+  window.removeEventListener('pointermove', dMove); window.removeEventListener('pointerup', dEnd); window.removeEventListener('pointercancel', dEnd);
+  if (e.cancelable) e.preventDefault();
+  const d = D; D = null; cancelAnimationFrame(d.raf);
+  if (e.type === 'pointerup') { d.x = e.clientX; d.y = e.clientY; }
+  clearHL();
+  const best = e.type === 'pointerup' ? nearest(d) : null;
+  d.el.classList.remove('dragging'); d.el.style.willChange = ''; d.el.style.transformOrigin = '';
+  document.body.classList.remove('dragging-active');
+  try { d.el.releasePointerCapture(d.pid); } catch (_) {}
+  if (gameActive && best) snapItem(d.id, best.gid, best.g); else backToTray(d.id);
+  if (window.__trayUpd) window.__trayUpd();
+}
+/* touch on a phone: a sideways swipe scrolls the tray, a vertical pull lifts the item */
+function pendMove(e) {
+  if (!P || e.pointerId !== P.pid) return;
+  const dx = e.clientX - P.sx, dy = e.clientY - P.sy;
+  if (Math.abs(dy) > 8 && Math.abs(dy) > Math.abs(dx)) { const q = P; pendClean(); beginDrag(e, q.id, q.sx, q.sy); }
+  else if (Math.abs(dx) > 8) pendClean();           // user is scrolling the tray sideways
+}
+function pendClean() { P = null;
+  window.removeEventListener('pointermove', pendMove); window.removeEventListener('pointerup', pendClean); window.removeEventListener('pointercancel', pendClean); }
+startDrag = function (e, id) {
+  if (D || P || !gameActive) return;
+  const item = items[id]; if (!item || item.placed) return;
+  if (e.target.closest && e.target.closest('.fold-btn')) return;
+  initAudio();
+  if (e.pointerType === 'touch' && mq.matches) {
+    P = { id, pid: e.pointerId, sx: e.clientX, sy: e.clientY };
+    window.addEventListener('pointermove', pendMove, { passive: true });
+    window.addEventListener('pointerup', pendClean, { passive: true });
+    window.addEventListener('pointercancel', pendClean, { passive: true });
+    return;
+  }
+  e.preventDefault(); beginDrag(e, id, e.clientX, e.clientY);
+};
+document.addEventListener('touchmove', e => { if (D && e.cancelable) e.preventDefault(); }, { passive: false });
+})();
 })();

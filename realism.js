@@ -157,13 +157,13 @@ SZ.fork = SZ.knife = SZ.spoon = { w: 43, h: 131 };
 SZ.glass = { w: 81, h: 100 }; SZ.bread = { w: 78, h: 78 }; SZ.napkin = { w: 127, h: 127 };
 SZ.salt = SZ.pepper = { w: 38, h: 59 };
 const L = {
-  plate:  { x: 96.5, y:  92, w: 140, h: 140, circle: true },
-  napkin: { x: 96.5, y:  92, w: 127, h: 127 },
-  fork:   { x:   -1, y:  92, w:  43, h: 131 },
-  knife:  { x:  194, y:  92, w:  43, h: 131 },
-  spoon:  { x:  241, y:  92, w:  43, h: 131 },
-  glass:  { x:  194, y: -30, w:  81, h: 100 },
-  bread:  { x:   -1, y: -17, w:  78, h:  78, circle: true }
+  plate:  { x: 120,   y:  92, w: 140, h: 140, circle: true },
+  napkin: { x: 120,   y:  92, w: 127, h: 127 },
+  fork:   { x:  22.5, y:  92, w:  43, h: 131 },
+  knife:  { x: 217.5, y:  92, w:  43, h: 131 },
+  spoon:  { x: 264.5, y:  92, w:  43, h: 131 },
+  glass:  { x: 217.5, y: -30, w:  81, h: 100 },
+  bread:  { x:  22.5, y: -17, w:  78, h:  78, circle: true }
 };
 const rot = (x, y, s) => { const dx = x - 120, dy = y - 120;
   return s === 'top' ? { x: 120 - dx, y: 120 - dy } : s === 'left' ? { x: 120 - dy, y: 120 + dx }

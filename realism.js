@@ -51,6 +51,30 @@ const css = `
   #tray .item{margin:2px;}
 }
 
+/* ---- side station ---- */
+#tray.station{display:flex;flex-wrap:wrap;gap:14px;justify-content:center;align-items:stretch;padding:14px;min-height:0;
+  border-radius:14px;border:1px solid #7a5230;
+  background:repeating-linear-gradient(90deg,rgba(0,0,0,.06) 0 2px,transparent 2px 9px),linear-gradient(180deg,#5d3b21,#3b2413 60%,#2c1a0d);
+  box-shadow:inset 0 2px 0 rgba(255,255,255,.12),inset 0 -8px 18px rgba(0,0,0,.5),0 14px 30px rgba(0,0,0,.5);}
+.unit{background:linear-gradient(180deg,#4d2f19,#34200f);border:1px solid #1d1008;border-radius:10px;padding:8px 10px 10px;
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.1),0 3px 6px rgba(0,0,0,.4);}
+.unit.wide{flex:1 1 100%;}
+.unit-lbl{font:700 10px Lato,sans-serif;letter-spacing:3px;text-transform:uppercase;color:#2b1a0b;
+  background:linear-gradient(180deg,#ecd382,#b88e30);border-radius:3px;padding:2px 10px;margin:0 auto 8px;width:max-content;
+  box-shadow:0 1px 2px rgba(0,0,0,.5);}
+.bin{display:flex;gap:10px;align-items:flex-end;justify-content:center;padding:8px;border-radius:6px;min-height:60px;
+  background:linear-gradient(180deg,#14213f,#0d1630);box-shadow:inset 0 3px 8px rgba(0,0,0,.7);}
+.bin.linen{flex-wrap:wrap;gap:12px;background:#1c2a4d;}
+@media(max-width:768px){#tray.station{flex-wrap:nowrap;overflow-x:auto;justify-content:flex-start;}
+  .unit,.unit.wide{flex:0 0 auto;}}
+.item img{display:block;filter:drop-shadow(0 2px 3px rgba(0,0,0,.4));}
+.item.placed img{filter:drop-shadow(0 1px 1.5px rgba(0,0,0,.45)) drop-shadow(3px 6px 5px rgba(0,0,0,.22));}
+.plate.photo{background:url(images/plate.png) center/contain no-repeat;box-shadow:none;
+  filter:drop-shadow(0 2px 2px rgba(0,0,0,.4)) drop-shadow(4px 8px 8px rgba(0,0,0,.25));}
+#table.photo-cloth{background:url(images/cloth.jpg) center/cover no-repeat;}
+.runner-h.photo,.runner-v.photo{background:none!important;box-shadow:none!important;overflow:visible;}
+.rimg{position:absolute;background:url(images/runner.png) center/100% 100% no-repeat;}
+
 #standards{color:#d9c28b;font-size:13px;line-height:1.6;text-align:center;
   background:rgba(255,255,255,.04);border:1px solid rgba(201,168,76,.2);border-radius:14px;padding:8px 14px;}
 @media(max-width:768px){#standards{font-size:9px;padding:6px 8px;}}
@@ -151,4 +175,68 @@ buildCovers = function () {
     });
   });
 };
+/* ---- photos (used automatically when the file exists in /images) ---- */
+const HAS = {};
+['fork','knife','spoon','bread','glass','salt','pepper','napkin0','napkin1','napkin2','napkin3','plate','cloth','runner'].forEach(k => {
+  const im = new Image();
+  im.onload = () => { HAS[k] = 1; applyScenery(k); };
+  im.src = 'images/' + k + (k === 'cloth' ? '.jpg' : '.png');
+});
+const photo = k => `<img src="images/${k}.png" alt="" draggable="false" style="width:100%;height:100%;object-fit:contain;pointer-events:none">`;
+['fork','knife','spoon','bread','glass','salt','pepper'].forEach(t => {
+  const o = SVG_FN[t]; SVG_FN[t] = () => HAS[t] ? photo(t) : o();
+});
+const svgNapSkin = svgNapkin;
+svgNapkin = f => { const k = 'napkin' + Math.min(f || 0, 3); return HAS[k] ? photo(k) : svgNapSkin(f); };
+
+function applyScenery(k) {
+  if (k === 'cloth') document.getElementById('table').classList.add('photo-cloth');
+  if (k === 'runner') document.querySelectorAll('.runner-h,.runner-v').forEach(r => {
+    if (r.classList.contains('photo')) return;
+    r.classList.add('photo');
+    const d = document.createElement('div'); d.className = 'rimg';
+    if (r.classList.contains('runner-h')) d.style.cssText = 'left:0;top:0;width:100%;height:100%';
+    else d.style.cssText = 'left:50%;top:50%;width:430px;height:26px;transform:translate(-50%,-50%) rotate(90deg)';
+    r.appendChild(d);
+  });
+}
+const plateWrap = buildCovers;
+buildCovers = function () {
+  plateWrap();
+  if (HAS.plate) document.querySelectorAll('.plate').forEach(p => p.classList.add('photo'));
+};
+
+/* ---- side station replaces the tray ---- */
+const binOf = t => document.getElementById('bin-' + (t === 'salt' || t === 'pepper' ? 'condi' : t));
+populateTray = function () {
+  const tray = document.getElementById('tray');
+  tray.className = 'station';
+  const ttl = document.getElementById('tray-title');
+  if (ttl) ttl.textContent = 'SIDE STATION — take items from the drawers';
+  const U = (lbl, id, cls, wide) => `<div class="unit${wide ? ' wide' : ''}"><div class="unit-lbl">${lbl}</div><div class="bin ${cls || ''}" id="bin-${id}"></div></div>`;
+  tray.innerHTML = U('Glassware', 'glass') + U('Forks', 'fork') + U('Knives', 'knife') + U('Spoons', 'spoon') +
+                   U('B&amp;B Plates', 'bread') + U('Condiments', 'condi') + U('Linen Shelf', 'napkin', 'linen', true);
+  const mk = type => {
+    const { id, el } = createItem(type);
+    binOf(type).appendChild(type === 'napkin' ? buildNapkinCard(id, el) : el);
+    setupDrag(id);
+  };
+  SEATS.forEach(() => ['fork','knife','spoon','bread','glass','napkin'].forEach(mk));
+  mk('salt'); mk('pepper');
+};
+backToTray = function (id) {
+  const el = document.getElementById(id), item = items[id];
+  if (!el || !item) return;
+  el.classList.remove('dragging', 'placed', 'shaking');
+  Object.assign(el.style, { position: 'relative', left: '', top: '', zIndex: '', transform: '', margin: '' });
+  const bin = binOf(item.type) || document.getElementById('tray');
+  if (item.type === 'napkin') {
+    let card = document.getElementById('card-' + id);
+    if (!card) { card = buildNapkinCard(id, el); setupDrag(id); }
+    else card.insertBefore(el, card.querySelector('.nap-info'));
+    bin.appendChild(card);
+  } else bin.appendChild(el);
+  playDrop();
+};
+document.querySelectorAll('#start-screen li,#instructions').forEach(e => { e.innerHTML = e.innerHTML.replace(/tray/g, 'side station'); });
 })();

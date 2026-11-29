@@ -153,13 +153,13 @@ svgNapkin = f => origNap(f).replace('>', '>' + NDEFS).replace(/#f0ece3/g, 'url(#
 /* ---- standards layout (BOTTOM seat coords; others rotated) ---- */
 SZ.bread = { w: 58, h: 58 };
 const L = {
-  plate:  { x: 120, y: 108, w: 104, h: 104, circle: true },
-  napkin: { x: 120, y: 108, w: 94, h: 94 },
-  fork:   { x:  50, y: 108, w: 32, h: 97 },
-  knife:  { x: 190, y: 108, w: 32, h: 97 },
-  spoon:  { x: 224, y: 108, w: 32, h: 97 },
-  glass:  { x: 190, y:  20, w: 60, h: 74 },
-  bread:  { x:  42, y:  26, w: 58, h: 58, circle: true }
+  plate:  { x: 103, y: 108, w: 104, h: 104, circle: true },
+  napkin: { x: 103, y: 108, w: 94, h: 94 },
+  fork:   { x:  33, y: 108, w: 32, h: 97 },
+  knife:  { x: 173, y: 108, w: 32, h: 97 },
+  spoon:  { x: 207, y: 108, w: 32, h: 97 },
+  glass:  { x: 173, y:  20, w: 60, h: 74 },
+  bread:  { x:  33, y:  26, w: 58, h: 58, circle: true }
 };
 const rot = (x, y, s) => { const dx = x - 120, dy = y - 120;
   return s === 'top' ? { x: 120 - dx, y: 120 - dy } : s === 'left' ? { x: 120 - dy, y: 120 + dx }
@@ -269,6 +269,24 @@ SVG_FN.plate = () => HAS.plate ? photo('plate') : `<svg viewBox="0 0 104 104" ${
 <circle cx="52" cy="52" r="30" fill="none" stroke="#e6dfd2"/></svg>`;
 const snapOrig = snapItem;                       // plate always sits under cutlery and napkin
 snapItem = function (id, gid, g) { snapOrig(id, gid, g); if (items[id] && items[id].type === 'plate') document.getElementById(id).style.zIndex = '10'; };
+
+/* ---- snapping: judged by where the ITEM is, not the finger/cursor ---- */
+const SNAP_R = 75;
+const itemCentre = id => { const r = document.getElementById(id).getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2 }; };
+function nearestGuide(id) {
+  const item = items[id]; if (!item) return null;
+  const c = itemCentre(id); let best = null, bd = SNAP_R;
+  Object.entries(guides).forEach(([gid, g]) => {
+    if (placedItems[gid] || item.type !== g.type) return;
+    if (item.type === 'napkin' && item.fold < 3) return;
+    const r = g.el.getBoundingClientRect();
+    const d = Math.hypot(c.x - (r.left + r.width / 2), c.y - (r.top + r.height / 2));
+    if (d < bd) { bd = d; best = { gid, g }; }
+  });
+  return best;
+}
+trySnap = function (id) { const b = nearestGuide(id); if (b) { snapItem(id, b.gid, b.g); return true; } return false; };
+updateGuideHighlight = function (id) { clearHL(); const b = nearestGuide(id); if (b) b.g.el.classList.add('snap-active'); };
 
 /* ---- side station replaces the tray ---- */
 const binOf = t => document.getElementById('bin-' + (t === 'salt' || t === 'pepper' ? 'condi' : t));

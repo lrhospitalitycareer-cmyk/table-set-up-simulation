@@ -89,13 +89,7 @@ const css = `
 `;
 const st = document.createElement('style'); st.textContent = css; document.head.appendChild(st);
 
-const ins = document.getElementById('instructions');
-if (ins) {
-  const s = document.createElement('div'); s.id = 'standards';
-  s.innerHTML = '<b>Standard cover:</b> Service plate centred · Fork left of plate · Knife right (blade toward plate) · Spoon right of knife · ' +
-    'Glass above knife tip · B&amp;B plate left of the fork (same level) · Napkin on plate';
-  ins.after(s);
-}
+
 
 /* ---- SVG art ---- */
 let n = 0; const NS = 'xmlns="http://www.w3.org/2000/svg"';
@@ -154,7 +148,7 @@ svgNapkin = f => origNap(f).replace('>', '>' + NDEFS).replace(/#f0ece3/g, 'url(#
 
 /* ---- standards layout (BOTTOM seat coords; others rotated) ---- */
 SZ.fork = SZ.knife = SZ.spoon = { w: 43, h: 131 };
-SZ.glass = { w: 81, h: 100 }; SZ.bread = { w: 72, h: 72 }; SZ.napkin = { w: 127, h: 127 };
+SZ.glass = { w: 81, h: 100 }; SZ.bread = { w: 80, h: 80 }; SZ.napkin = { w: 127, h: 127 };
 SZ.salt = SZ.pepper = { w: 38, h: 59 };
 const L = {
   plate:  { x: 120,   y:  92, w: 140, h: 140, circle: true },
@@ -163,7 +157,7 @@ const L = {
   knife:  { x: 217.5, y:  92, w:  43, h: 131 },
   spoon:  { x: 264.5, y:  92, w:  43, h: 131 },
   glass:  { x: 217.5, y: -30, w:  81, h: 100 },
-  bread:  { x: -50,   y:  92, w:  72, h:  72, circle: true }
+  bread:  { x: -54,   y:  92, w:  80, h:  80, circle: true }
 };
 const rot = (x, y, s) => { const dx = x - 120, dy = y - 120;
   return s === 'top' ? { x: 120 - dx, y: 120 - dy } : s === 'left' ? { x: 120 - dy, y: 120 + dx }
@@ -350,6 +344,9 @@ document.querySelectorAll('#start-screen li,#instructions').forEach(e => { e.inn
 (function () {
 const css3 = `
 body.dragging-active{overflow-x:hidden!important;overflow-y:auto!important;}
+#instructions,#standards{display:none!important;}
+/* a restarted foldPop animation was overriding the drag transform -> napkin jumped to the corner */
+.item.dragging,.item.placed{animation:none!important;}
 .item,.nap-card{-webkit-touch-callout:none;}
 .item.dragging{filter:none!important;}
 #tray-progress,.tray-fade,#tray-hint{display:none;}
@@ -411,7 +408,7 @@ let D = null, P = null;
 const tableScale = () => { const t = document.getElementById('table'); const r = t.getBoundingClientRect(); return (r.width / t.offsetWidth) || 1; };
 
 function nearest(d) {
-  const cx = d.x + (0.5 - d.fx) * d.w * d.s, cy = d.y + (0.5 - d.fy) * d.h * d.s - (window.scrollY - d.sy0);
+  const cx = d.x + (0.5 - d.fx) * d.w * d.s, cy = d.y + (0.5 - d.fy) * d.h * d.s + (window.scrollY - d.sy0);
   const R = SNAP_R * Math.max(0.7, d.s); let best = null, bd = R;
   for (const c of d.cands) { const k = Math.hypot(cx - c.x, cy - c.y); if (k < bd) { bd = k; best = c; } }
   return best;
@@ -421,10 +418,20 @@ function paint(d) {
   d.el.style.transform = 'translate3d(' + X + 'px,' + Y + 'px,0) scale(' + d.s + ')';
 }
 function frame() {
-  if (!D) return; D.raf = 0; paint(D);
+  if (!D) return; D.raf = 0;
+  const H = window.innerHeight, TOP = 120, BOT = 100;
+  if (D.y > TOP) D.armT = true;                       // edge scroll only after the finger has left that edge once,
+  if (D.y < H - BOT) D.armB = true;                   // so picking an item up near the screen edge doesn't scroll
+  let v = 0;
+  if (D.armT && D.y < TOP) v = -Math.ceil(Math.min(1, (TOP - D.y) / TOP) * 16);
+  else if (D.armB && D.y > H - BOT) v = Math.ceil(Math.min(1, (D.y - (H - BOT)) / BOT) * 16);
+  if (v) window.scrollBy(0, v);
+  paint(D);
   const b = nearest(D), g = b ? b.gid : null;
   if (g !== D.hl) { clearHL(); if (b) b.g.el.classList.add('snap-active'); D.hl = g; }
+  if (v && !D.raf) D.raf = requestAnimationFrame(frame);
 }
+const onScrollDuringDrag = () => { if (D && !D.raf) D.raf = requestAnimationFrame(frame); };
 function beginDrag(e, id, sx, sy) {
   const item = items[id], el = document.getElementById(id); if (!item || !el) return;
   const r = el.getBoundingClientRect(), w = el.offsetWidth, h = el.offsetHeight, s = tableScale();
@@ -434,13 +441,15 @@ function beginDrag(e, id, sx, sy) {
     if (item.type === 'napkin' && item.fold < 3) return;
     const gr = g.el.getBoundingClientRect(); cands.push({ gid, g, x: gr.left + gr.width / 2, y: gr.top + gr.height / 2 });
   });
-  D = { id, el, w, h, s, cands, pid: e.pointerId, hl: null, raf: 0, x: e.clientX, y: e.clientY, sy0: window.scrollY,
+  D = { id, el, w, h, s, cands, pid: e.pointerId, hl: null, raf: 0, armT: e.clientY > 120, armB: e.clientY < window.innerHeight - 100, x: e.clientX, y: e.clientY, sy0: window.scrollY,
         fx: r.width ? Math.min(1, Math.max(0, (sx - r.left) / r.width)) : .5, fy: r.height ? Math.min(1, Math.max(0, (sy - r.top) / r.height)) : .5 };
   if (hint) hint.classList.add('gone');
+  el.classList.remove('do-fold-anim');
   document.body.classList.add('dragging-active'); el.classList.add('dragging');
   Object.assign(el.style, { position: 'fixed', left: '0px', top: '0px', margin: '0', zIndex: '9999', transformOrigin: '0 0', willChange: 'transform' });
   document.body.appendChild(el); paint(D);
   try { el.setPointerCapture(e.pointerId); } catch (_) {}
+  window.addEventListener('scroll', onScrollDuringDrag, { passive: true });
   window.addEventListener('pointermove', dMove, { passive: false });
   window.addEventListener('pointerup', dEnd, { passive: false });
   window.addEventListener('pointercancel', dEnd, { passive: false });
@@ -452,6 +461,7 @@ function dMove(e) {
 }
 function dEnd(e) {
   if (!D || e.pointerId !== D.pid) return;
+  window.removeEventListener('scroll', onScrollDuringDrag);
   window.removeEventListener('pointermove', dMove); window.removeEventListener('pointerup', dEnd); window.removeEventListener('pointercancel', dEnd);
   if (e.cancelable) e.preventDefault();
   const d = D; D = null; cancelAnimationFrame(d.raf);

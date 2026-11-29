@@ -79,7 +79,9 @@ const css = `
 
 .runner-h{height:46px!important;top:257px!important;}
 .runner-v{width:46px!important;left:377px!important;}
-.bin.stack>.item+.item{margin-left:-78px!important;}
+.bin.stack>.item+.item{margin-left:-112px!important;}
+#guide-salt{left:-24px!important;top:-4px!important;}
+#guide-pepper{right:-24px!important;top:-4px!important;}
 
 #standards{color:#d9c28b;font-size:13px;line-height:1.6;text-align:center;
   background:rgba(255,255,255,.04);border:1px solid rgba(201,168,76,.2);border-radius:14px;padding:8px 14px;}
@@ -151,15 +153,17 @@ const origNap = svgNapkin;
 svgNapkin = f => origNap(f).replace('>', '>' + NDEFS).replace(/#f0ece3/g, 'url(#lin)').replace(/#e4ddd4/g, 'url(#lin2)');
 
 /* ---- standards layout (BOTTOM seat coords; others rotated) ---- */
-SZ.bread = { w: 58, h: 58 };
+SZ.fork = SZ.knife = SZ.spoon = { w: 43, h: 131 };
+SZ.glass = { w: 81, h: 100 }; SZ.bread = { w: 78, h: 78 }; SZ.napkin = { w: 127, h: 127 };
+SZ.salt = SZ.pepper = { w: 38, h: 59 };
 const L = {
-  plate:  { x: 103, y: 108, w: 104, h: 104, circle: true },
-  napkin: { x: 103, y: 108, w: 94, h: 94 },
-  fork:   { x:  33, y: 108, w: 32, h: 97 },
-  knife:  { x: 173, y: 108, w: 32, h: 97 },
-  spoon:  { x: 207, y: 108, w: 32, h: 97 },
-  glass:  { x: 173, y:  20, w: 60, h: 74 },
-  bread:  { x:  33, y:  26, w: 58, h: 58, circle: true }
+  plate:  { x: 96.5, y:  92, w: 140, h: 140, circle: true },
+  napkin: { x: 96.5, y:  92, w: 127, h: 127 },
+  fork:   { x:   -1, y:  92, w:  43, h: 131 },
+  knife:  { x:  194, y:  92, w:  43, h: 131 },
+  spoon:  { x:  241, y:  92, w:  43, h: 131 },
+  glass:  { x:  194, y: -30, w:  81, h: 100 },
+  bread:  { x:   -1, y: -17, w:  78, h:  78, circle: true }
 };
 const rot = (x, y, s) => { const dx = x - 120, dy = y - 120;
   return s === 'top' ? { x: 120 - dx, y: 120 - dy } : s === 'left' ? { x: 120 - dy, y: 120 + dx }
@@ -261,7 +265,7 @@ function applyScenery(k, url) {
     d.style.backgroundImage = 'url("' + PHOTO.runner + '")';
   });
 }
-SZ.plate = { w: 104, h: 104 };
+SZ.plate = { w: 140, h: 140 };
 SVG_FN.plate = () => HAS.plate ? photo('plate') : `<svg viewBox="0 0 104 104" ${NS}>
 <defs><radialGradient id="pl${n}" cx=".38" cy=".3"><stop offset="0" stop-color="#fff"/><stop offset="1" stop-color="#e3dccf"/></radialGradient></defs>
 <circle cx="52" cy="52" r="50" fill="url(#pl${n++})" stroke="#cdc4b3"/>

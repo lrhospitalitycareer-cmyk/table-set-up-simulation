@@ -23,8 +23,7 @@ const css = `
     repeating-linear-gradient(0deg,rgba(110,95,70,.06) 0 1px,transparent 1px 3px),
     repeating-linear-gradient(90deg,rgba(110,95,70,.06) 0 1px,transparent 1px 3px),
     radial-gradient(ellipse at 50% 38%,#fffdf9 0%,#f1eadd 70%,#ded3c0 100%);
-  box-shadow:0 0 0 10px #5b3a1f,0 0 0 12px #8a5d33,0 0 0 15px #2f1d0e,
-             0 34px 70px rgba(0,0,0,.65),inset 0 0 90px rgba(80,60,30,.22);
+  border-radius:18px;box-shadow:0 22px 55px rgba(0,0,0,.55),inset 0 0 90px rgba(80,60,30,.22);
 }
 .runner-h{background:linear-gradient(180deg,#3a4b78,#232f52 50%,#3a4b78);
   box-shadow:0 3px 6px rgba(0,0,0,.28),inset 0 1px 0 rgba(255,255,255,.18);}
@@ -75,6 +74,10 @@ const css = `
 .runner-h.photo,.runner-v.photo{background:none!important;box-shadow:none!important;overflow:visible;}
 .rimg{position:absolute;background:center/100% 100% no-repeat;}
 
+.runner-h{height:46px!important;top:257px!important;}
+.runner-v{width:46px!important;left:377px!important;}
+.bin.stack>.item+.item{margin-left:-78px!important;}
+
 #standards{color:#d9c28b;font-size:13px;line-height:1.6;text-align:center;
   background:rgba(255,255,255,.04);border:1px solid rgba(201,168,76,.2);border-radius:14px;padding:8px 14px;}
 @media(max-width:768px){#standards{font-size:9px;padding:6px 8px;}}
@@ -84,7 +87,7 @@ const st = document.createElement('style'); st.textContent = css; document.head.
 const ins = document.getElementById('instructions');
 if (ins) {
   const s = document.createElement('div'); s.id = 'standards';
-  s.innerHTML = '<b>Standard cover:</b> Fork left · Knife right (blade toward plate) · Spoon right of knife · ' +
+  s.innerHTML = '<b>Standard cover:</b> Service plate centred · Fork left · Knife right (blade toward plate) · Spoon right of knife · ' +
     'Glass above knife tip · B&amp;B plate top-left · Napkin on plate';
   ins.after(s);
 }
@@ -147,6 +150,7 @@ svgNapkin = f => origNap(f).replace('>', '>' + NDEFS).replace(/#f0ece3/g, 'url(#
 /* ---- standards layout (BOTTOM seat coords; others rotated) ---- */
 SZ.bread = { w: 58, h: 58 };
 const L = {
+  plate:  { x: 120, y: 108, w: 104, h: 104, circle: true },
   napkin: { x: 120, y: 108, w: 94, h: 94 },
   fork:   { x:  50, y: 108, w: 32, h: 97 },
   knife:  { x: 190, y: 108, w: 32, h: 97 },
@@ -163,9 +167,11 @@ buildCovers = function () {
   origBuild();
   SEATS.forEach(seat => {
     const inner = document.querySelector('#cover-' + seat + ' .cover-inner'); if (!inner) return;
-    const pc = rot(120, 108, seat), p = document.createElement('div');
-    p.className = 'plate'; p.style.left = (pc.x - 52) + 'px'; p.style.top = (pc.y - 52) + 'px';
-    inner.insertBefore(p, inner.firstChild);
+    if (!guides['guide-' + seat + '-plate']) {
+      const e = document.createElement('div'); e.className = 'guide circle'; e.id = 'guide-' + seat + '-plate';
+      e.dataset.type = 'plate'; e.dataset.seat = seat; inner.appendChild(e);
+      guides['guide-' + seat + '-plate'] = { type: 'plate', seat, el: e };
+    }
     Object.entries(L).forEach(([type, g]) => {
       const gd = guides['guide-' + seat + '-' + type]; if (!gd) return;
       const c = rot(g.x, g.y, seat); let w = g.w, h = g.h;
@@ -240,17 +246,20 @@ function applyScenery(k, url) {
       r.classList.add('photo');
       d = document.createElement('div'); d.className = 'rimg';
       if (r.classList.contains('runner-h')) d.style.cssText = 'left:0;top:0;width:100%;height:100%';
-      else d.style.cssText = 'left:50%;top:50%;width:430px;height:26px;transform:translate(-50%,-50%) rotate(90deg)';
+      else d.style.cssText = 'left:50%;top:50%;width:430px;height:46px;transform:translate(-50%,-50%) rotate(90deg)';
       r.appendChild(d);
     }
     d.style.backgroundImage = 'url("' + PHOTO.runner + '")';
   });
 }
-const plateWrap = buildCovers;
-buildCovers = function () {
-  plateWrap();
-  if (HAS.plate) document.querySelectorAll('.plate').forEach(p => { p.classList.add('photo'); p.style.backgroundImage = 'url("' + PHOTO.plate + '")'; });
-};
+SZ.plate = { w: 104, h: 104 };
+SVG_FN.plate = () => HAS.plate ? photo('plate') : `<svg viewBox="0 0 104 104" ${NS}>
+<defs><radialGradient id="pl${n}" cx=".38" cy=".3"><stop offset="0" stop-color="#fff"/><stop offset="1" stop-color="#e3dccf"/></radialGradient></defs>
+<circle cx="52" cy="52" r="50" fill="url(#pl${n++})" stroke="#cdc4b3"/>
+<circle cx="52" cy="52" r="45" fill="none" stroke="rgba(201,168,76,.75)"/>
+<circle cx="52" cy="52" r="30" fill="none" stroke="#e6dfd2"/></svg>`;
+const snapOrig = snapItem;                       // plate always sits under cutlery and napkin
+snapItem = function (id, gid, g) { snapOrig(id, gid, g); if (items[id] && items[id].type === 'plate') document.getElementById(id).style.zIndex = '10'; };
 
 /* ---- side station replaces the tray ---- */
 const binOf = t => document.getElementById('bin-' + (t === 'salt' || t === 'pepper' ? 'condi' : t));
@@ -260,14 +269,14 @@ populateTray = function () {
   const ttl = document.getElementById('tray-title');
   if (ttl) ttl.textContent = 'SIDE STATION — take items from the drawers';
   const U = (lbl, id, cls, wide) => `<div class="unit${wide ? ' wide' : ''}"><div class="unit-lbl">${lbl}</div><div class="bin ${cls || ''}" id="bin-${id}"></div></div>`;
-  tray.innerHTML = U('Glassware', 'glass') + U('Forks', 'fork') + U('Knives', 'knife') + U('Spoons', 'spoon') +
+  tray.innerHTML = U('Service Plates', 'plate', 'stack') + U('Glassware', 'glass') + U('Forks', 'fork') + U('Knives', 'knife') + U('Spoons', 'spoon') +
                    U('B&amp;B Plates', 'bread') + U('Condiments', 'condi') + U('Linen Shelf', 'napkin', 'linen', true);
   const mk = type => {
     const { id, el } = createItem(type);
     binOf(type).appendChild(type === 'napkin' ? buildNapkinCard(id, el) : el);
     setupDrag(id);
   };
-  SEATS.forEach(() => ['fork','knife','spoon','bread','glass','napkin'].forEach(mk));
+  SEATS.forEach(() => ['plate','fork','knife','spoon','bread','glass','napkin'].forEach(mk));
   mk('salt'); mk('pepper');
 };
 backToTray = function (id) {

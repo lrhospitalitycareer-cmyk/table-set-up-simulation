@@ -69,11 +69,11 @@ const css = `
   .unit,.unit.wide{flex:0 0 auto;}}
 .item img{display:block;filter:drop-shadow(0 2px 3px rgba(0,0,0,.4));}
 .item.placed img{filter:drop-shadow(0 1px 1.5px rgba(0,0,0,.45)) drop-shadow(3px 6px 5px rgba(0,0,0,.22));}
-.plate.photo{background:url(images/plate.png) center/contain no-repeat;box-shadow:none;
+.plate.photo{background:none center/contain no-repeat;box-shadow:none;
   filter:drop-shadow(0 2px 2px rgba(0,0,0,.4)) drop-shadow(4px 8px 8px rgba(0,0,0,.25));}
-#table.photo-cloth{background:url(images/cloth.jpg) center/cover no-repeat;}
+#table.photo-cloth{background:radial-gradient(ellipse at 50% 42%,rgba(255,255,255,0) 45%,rgba(110,90,60,.2) 100%),var(--cloth) center/142% 142% no-repeat,#f7f4ee;}
 .runner-h.photo,.runner-v.photo{background:none!important;box-shadow:none!important;overflow:visible;}
-.rimg{position:absolute;background:url(images/runner.png) center/100% 100% no-repeat;}
+.rimg{position:absolute;background:center/100% 100% no-repeat;}
 
 #standards{color:#d9c28b;font-size:13px;line-height:1.6;text-align:center;
   background:rgba(255,255,255,.04);border:1px solid rgba(201,168,76,.2);border-radius:14px;padding:8px 14px;}
@@ -175,35 +175,81 @@ buildCovers = function () {
     });
   });
 };
-/* ---- photos (used automatically when the file exists in /images) ---- */
-const HAS = {};
-['fork','knife','spoon','bread','glass','salt','pepper','napkin0','napkin1','napkin2','napkin3','plate','cloth','runner'].forEach(k => {
+/* ---- photos: white background is cut out automatically, then trimmed ---- */
+const HAS = {}, PHOTO = {};
+function cutout(im) {
+  const M = 480, sc = Math.min(1, M / Math.max(im.width, im.height));
+  const w = Math.round(im.width * sc), h = Math.round(im.height * sc);
+  const c = document.createElement('canvas'); c.width = w; c.height = h;
+  const x = c.getContext('2d'); x.drawImage(im, 0, 0, w, h);
+  const d = x.getImageData(0, 0, w, h), p = d.data;
+  if (p[3] < 250) return null;                      // already transparent: leave it alone
+  const bg = i => p[i + 3] === 0 || (p[i] >= 238 && p[i + 1] >= 238 && p[i + 2] >= 238);
+  const seen = new Uint8Array(w * h), st = [];
+  const push = (a, b) => { if (a < 0 || b < 0 || a >= w || b >= h) return; const q = b * w + a; if (seen[q] || !bg(q * 4)) return; seen[q] = 1; st.push(q); };
+  for (let i = 0; i < w; i++) { push(i, 0); push(i, h - 1); }
+  for (let j = 0; j < h; j++) { push(0, j); push(w - 1, j); }
+  while (st.length) { const q = st.pop(); p[q * 4 + 3] = 0; const a = q % w, b = (q / w) | 0; push(a + 1, b); push(a - 1, b); push(a, b + 1); push(a, b - 1); }
+  for (let q = 0; q < w * h; q++) {                 // soften the cut edge
+    if (seen[q]) continue; const a = q % w, b = (q / w) | 0;
+    if (!((a > 0 && seen[q - 1]) || (a < w - 1 && seen[q + 1]) || (b > 0 && seen[q - w]) || (b < h - 1 && seen[q + w]))) continue;
+    const m = Math.min(p[q * 4], p[q * 4 + 1], p[q * 4 + 2]);
+    if (m > 200) p[q * 4 + 3] = Math.max(0, Math.min(255, (250 - m) * 5));
+  }
+  let x0 = w, y0 = h, x1 = -1, y1 = -1;
+  for (let q = 0; q < w * h; q++) if (p[q * 4 + 3] > 16) { const a = q % w, b = (q / w) | 0; if (a < x0) x0 = a; if (a > x1) x1 = a; if (b < y0) y0 = b; if (b > y1) y1 = b; }
+  if (x1 < 0) return null;
+  x.putImageData(d, 0, 0);
+  const c2 = document.createElement('canvas'); c2.width = x1 - x0 + 1; c2.height = y1 - y0 + 1;
+  c2.getContext('2d').drawImage(c, x0, y0, c2.width, c2.height, 0, 0, c2.width, c2.height);
+  return c2.toDataURL('image/png');
+}
+['fork','knife','spoon','bread','glass','salt','pepper','napkin0','napkin1','napkin2','napkin3','plate','runner'].forEach(k => {
   const im = new Image();
-  im.onload = () => { HAS[k] = 1; applyScenery(k); };
-  im.src = 'images/' + k + (k === 'cloth' ? '.jpg' : '.png');
+  im.onload = () => {
+    let u = 'images/' + k + '.png';
+    try { u = cutout(im) || u; } catch (e) {}       // opened as a local file? cutout is skipped
+    PHOTO[k] = u; HAS[k] = 1; applyScenery(k);
+  };
+  im.src = 'images/' + k + '.png';
 });
-const photo = k => `<img src="images/${k}.png" alt="" draggable="false" style="width:100%;height:100%;object-fit:contain;pointer-events:none">`;
+(function tryCloth(i) {
+  const ext = ['png', 'jpg', 'jpeg'];
+  if (i >= ext.length) return;
+  const im = new Image();
+  im.onload = () => applyScenery('cloth', 'images/cloth.' + ext[i]);
+  im.onerror = () => tryCloth(i + 1);
+  im.src = 'images/cloth.' + ext[i];
+})(0);
+
+const photo = k => `<img src="${PHOTO[k]}" alt="" draggable="false" style="width:100%;height:100%;object-fit:contain;pointer-events:none">`;
 ['fork','knife','spoon','bread','glass','salt','pepper'].forEach(t => {
   const o = SVG_FN[t]; SVG_FN[t] = () => HAS[t] ? photo(t) : o();
 });
 const svgNapSkin = svgNapkin;
 svgNapkin = f => { const k = 'napkin' + Math.min(f || 0, 3); return HAS[k] ? photo(k) : svgNapSkin(f); };
 
-function applyScenery(k) {
-  if (k === 'cloth') document.getElementById('table').classList.add('photo-cloth');
+function applyScenery(k, url) {
+  if (k === 'cloth') {
+    const t = document.getElementById('table');
+    t.style.setProperty('--cloth', 'url("' + url + '")'); t.classList.add('photo-cloth');
+  }
   if (k === 'runner') document.querySelectorAll('.runner-h,.runner-v').forEach(r => {
-    if (r.classList.contains('photo')) return;
-    r.classList.add('photo');
-    const d = document.createElement('div'); d.className = 'rimg';
-    if (r.classList.contains('runner-h')) d.style.cssText = 'left:0;top:0;width:100%;height:100%';
-    else d.style.cssText = 'left:50%;top:50%;width:430px;height:26px;transform:translate(-50%,-50%) rotate(90deg)';
-    r.appendChild(d);
+    let d = r.querySelector('.rimg');
+    if (!d) {
+      r.classList.add('photo');
+      d = document.createElement('div'); d.className = 'rimg';
+      if (r.classList.contains('runner-h')) d.style.cssText = 'left:0;top:0;width:100%;height:100%';
+      else d.style.cssText = 'left:50%;top:50%;width:430px;height:26px;transform:translate(-50%,-50%) rotate(90deg)';
+      r.appendChild(d);
+    }
+    d.style.backgroundImage = 'url("' + PHOTO.runner + '")';
   });
 }
 const plateWrap = buildCovers;
 buildCovers = function () {
   plateWrap();
-  if (HAS.plate) document.querySelectorAll('.plate').forEach(p => p.classList.add('photo'));
+  if (HAS.plate) document.querySelectorAll('.plate').forEach(p => { p.classList.add('photo'); p.style.backgroundImage = 'url("' + PHOTO.plate + '")'; });
 };
 
 /* ---- side station replaces the tray ---- */

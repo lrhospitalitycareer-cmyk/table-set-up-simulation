@@ -71,6 +71,9 @@ const css = `
 .plate.photo{background:none center/contain no-repeat;box-shadow:none;
   filter:drop-shadow(0 2px 2px rgba(0,0,0,.4)) drop-shadow(4px 8px 8px rgba(0,0,0,.25));}
 #table.photo-cloth{background:radial-gradient(ellipse at 50% 42%,rgba(255,255,255,0) 45%,rgba(110,90,60,.2) 100%),var(--cloth) center/142% 142% no-repeat,#f7f4ee;}
+#table.photo-table{background:url(images/table.jpg) center/100% 100% no-repeat,#f7f4ee;}
+#table.photo-table::before{display:none;}
+#table.photo-table .runner-h,#table.photo-table .runner-v{display:none;}
 .runner-h.photo,.runner-v.photo{background:none!important;box-shadow:none!important;overflow:visible;}
 .rimg{position:absolute;background:center/100% 100% no-repeat;}
 
@@ -219,6 +222,11 @@ function cutout(im) {
   };
   im.src = 'images/' + k + '.png';
 });
+(function () {                                     // one-piece cloth + runner photo
+  const im = new Image();
+  im.onload = () => applyScenery('table');
+  im.src = 'images/table.jpg';
+})();
 (function tryCloth(i) {
   const ext = ['png', 'jpg', 'jpeg'];
   if (i >= ext.length) return;
@@ -236,6 +244,7 @@ const svgNapSkin = svgNapkin;
 svgNapkin = f => { const k = 'napkin' + Math.min(f || 0, 3); return HAS[k] ? photo(k) : svgNapSkin(f); };
 
 function applyScenery(k, url) {
+  if (k === 'table') { document.getElementById('table').classList.add('photo-table'); return; }
   if (k === 'cloth') {
     const t = document.getElementById('table');
     t.style.setProperty('--cloth', 'url("' + url + '")'); t.classList.add('photo-cloth');

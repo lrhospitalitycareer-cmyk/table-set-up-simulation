@@ -43,6 +43,14 @@ const css = `
 /* ---- contact shadows on placed items ---- */
 .item.placed svg{filter:drop-shadow(0 1px 1.5px rgba(0,0,0,.45)) drop-shadow(3px 6px 5px rgba(0,0,0,.2));}
 
+/* ---- tray: items keep full size ---- */
+.item,.nap-card{flex:0 0 auto!important;}
+@media(min-width:769px){
+  #tray{flex-wrap:wrap;justify-content:center;align-items:flex-end;gap:22px 26px;padding:6px 4px;}
+  #tray-section{overflow:visible;}
+  #tray .item{margin:2px;}
+}
+
 #standards{color:#d9c28b;font-size:13px;line-height:1.6;text-align:center;
   background:rgba(255,255,255,.04);border:1px solid rgba(201,168,76,.2);border-radius:14px;padding:8px 14px;}
 @media(max-width:768px){#standards{font-size:9px;padding:6px 8px;}}

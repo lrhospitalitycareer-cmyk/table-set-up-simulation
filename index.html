@@ -4,6 +4,9 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
 <title>F&B Table Setup Training Simulator</title>
+<link rel="preload" as="image" href="images/table.jpg">
+<link rel="preload" as="image" href="images/runner.png">
+<link rel="preload" as="image" href="images/plate.png">
 <style>
 @import url('https://fonts.googleapis.com/css2?family=Playfair+Display:wght@400;600;700&family=Lato:wght@300;400;700&display=swap');
 
@@ -906,8 +909,8 @@ function snapItem(id, gid, g){
   el.style.margin = '0';
   el.style.zIndex = '20';
 
-  // visual rotation only
-  const rot = SEAT_ROT[g.seat] || 0;
+  // visual rotation only — napkins always stand upright (0°) at every seat
+  const rot = item.type === 'napkin' ? 0 : (SEAT_ROT[g.seat] || 0);
 const scale = g.seat === 'bottom' ? 1.08 : 1;
 
 el.style.transformOrigin = 'center center';

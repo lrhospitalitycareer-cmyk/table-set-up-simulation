@@ -222,11 +222,12 @@ function cutout(im) {
   c2.getContext('2d').drawImage(c, x0, y0, c2.width, c2.height, 0, 0, c2.width, c2.height);
   return c2.toDataURL('image/png');
 }
-['fork','knife','spoon','bread','glass','salt','pepper','napkin0','napkin1','napkin2','napkin3','plate','runner'].forEach(k => {
+/* runner and plate first so they appear fastest; runner skips the slow cutout step */
+['runner','plate','fork','knife','spoon','bread','glass','salt','pepper','napkin0','napkin1','napkin2','napkin3'].forEach(k => {
   const im = new Image();
   im.onload = () => {
     let u = 'images/' + k + '.png';
-    try { u = cutout(im) || u; } catch (e) {}       // opened as a local file? cutout is skipped
+    if (k !== 'runner') { try { u = cutout(im) || u; } catch (e) {} }   // opened as a local file? cutout is skipped
     PHOTO[k] = u; HAS[k] = 1; applyScenery(k);
     if (FIT.indexOf(k) > -1) {                      // size the item box to the photo's own proportions
       const t = new Image();
@@ -243,14 +244,14 @@ function cutout(im) {
   im.onload = () => applyScenery('table');
   im.src = 'images/table.jpg';
 })();
-(function tryCloth(i) {
-  const ext = ['png', 'jpg', 'jpeg'];
-  if (i >= ext.length) return;
-  const im = new Image();
-  im.onload = () => applyScenery('cloth', 'images/cloth.' + ext[i]);
-  im.onerror = () => tryCloth(i + 1);
-  im.src = 'images/cloth.' + ext[i];
-})(0);
+(function () {                                     // cloth: try all extensions in parallel, first one to load wins
+  let done = false;
+  ['png', 'jpg', 'jpeg'].forEach(ext => {
+    const im = new Image();
+    im.onload = () => { if (done) return; done = true; applyScenery('cloth', 'images/cloth.' + ext); };
+    im.src = 'images/cloth.' + ext;
+  });
+})();
 
 const photo = k => `<img src="${PHOTO[k]}" alt="" draggable="false" style="width:100%;height:100%;object-fit:contain;pointer-events:none">`;
 ['fork','knife','spoon','bread','glass','salt','pepper'].forEach(t => {

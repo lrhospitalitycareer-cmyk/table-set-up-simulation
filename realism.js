@@ -375,7 +375,22 @@ body.dragging-active{overflow-x:hidden!important;overflow-y:auto!important;}
   #tray-hint{display:block;text-align:center;color:#b9a876;font-size:10px;letter-spacing:.5px;margin:-6px 0 8px;}
   #tray-hint.gone{display:none;}
 }`;
-const st3 = document.createElement('style'); st3.textContent = css3; document.head.appendChild(st3);
+
+const css4 = `
+.scroll-zone{position:fixed;left:0;right:0;height:56px;z-index:2500;pointer-events:none;opacity:0;transition:opacity .15s;
+  display:none;align-items:center;justify-content:center;color:#f3d67c;font-size:20px;font-weight:700;}
+#scroll-zone-up{top:0;background:linear-gradient(180deg,rgba(201,168,76,.45),rgba(201,168,76,0));align-items:flex-start;padding-top:6px;}
+#scroll-zone-down{bottom:0;background:linear-gradient(0deg,rgba(201,168,76,.45),rgba(201,168,76,0));align-items:flex-end;padding-bottom:6px;}
+@media(max-width:768px){
+  body.dragging-active .scroll-zone{display:flex;opacity:.55;}
+  body.dragging-active .scroll-zone.hot{opacity:1;}
+}`;
+const st3 = document.createElement('style'); st3.textContent = css3 + css4; document.head.appendChild(st3);
+['up','down'].forEach(k => { const z = document.createElement('div'); z.id = 'scroll-zone-' + k; z.className = 'scroll-zone';
+  z.textContent = k === 'up' ? '▲' : '▼'; document.body.appendChild(z); });
+const zUp = document.getElementById('scroll-zone-up'), zDown = document.getElementById('scroll-zone-down');
+const zoneH = () => Math.max(110, window.innerHeight * 0.2);
+
 
 /* ---- sideways tray cues (pointer-events:none, so they never block picking up or dropping) ---- */
 const tr = document.getElementById('tray'), sec = document.getElementById('tray-section');
@@ -386,7 +401,7 @@ if (tr && sec) {
   sec.appendChild(mk('div', 'tray-fade-l', '‹')); sec.appendChild(mk('div', 'tray-fade-r', '›'));
   sec.querySelectorAll('div[id^="tray-fade"]').forEach(d => d.className = 'tray-fade');
   const ttl = document.getElementById('tray-title');
-  hint = mk('div', 'tray-hint', 'swipe sideways ↔ &nbsp;·&nbsp; drag an item up to the table');
+  hint = mk('div', 'tray-hint', 'swipe sideways ↔ &nbsp;·&nbsp; drag an item up · scroll with a 2nd finger or the screen edge');
   if (ttl) ttl.after(hint);
   prog = mk('div', 'tray-progress', '<i></i>'); bar = prog.firstChild; tr.after(prog);
   let tick = false;
@@ -418,21 +433,30 @@ function paint(d) {
   const X = d.x - d.fx * d.w * d.s, Y = d.y - d.fy * d.h * d.s;
   d.el.style.transform = 'translate3d(' + X + 'px,' + Y + 'px,0) scale(' + d.s + ')';
 }
-function frame() {
+function frame(ts) {
   if (!D) return; D.raf = 0;
-  const H = window.innerHeight, TOP = 120, BOT = 100;
-  if (D.y > TOP) D.armT = true;                       // edge scroll only after the finger has left that edge once,
-  if (D.y < H - BOT) D.armB = true;                   // so picking an item up near the screen edge doesn't scroll
+  const H = window.innerHeight, Z = zoneH();
+  if (D.y > Z) D.armT = true;                         // edge scroll only after the finger has left that edge once,
+  if (D.y < H - Z) D.armB = true;                     // so picking an item up near the screen edge doesn't scroll
+  const dt = D.lt && ts ? Math.min(40, ts - D.lt) : 16; D.lt = ts || 0;
   let v = 0;
-  if (D.armT && D.y < TOP) v = -Math.ceil(Math.min(1, (TOP - D.y) / TOP) * 16);
-  else if (D.armB && D.y > H - BOT) v = Math.ceil(Math.min(1, (D.y - (H - BOT)) / BOT) * 16);
-  if (v) window.scrollBy(0, v);
+  if (D.armT && D.y < Z) v = -Math.max(1, Math.pow(Math.min(1, (Z - D.y) / Z), 1.4) * 1.2 * dt);
+  else if (D.armB && D.y > H - Z) v = Math.max(1, Math.pow(Math.min(1, (D.y - (H - Z)) / Z), 1.4) * 1.2 * dt);
+  if (v) window.scrollBy(0, v); else D.lt = 0;
+  const hu = v < 0, hd = v > 0;
+  if (hu !== D.hu) { zUp.classList.toggle('hot', hu); D.hu = hu; }
+  if (hd !== D.hd) { zDown.classList.toggle('hot', hd); D.hd = hd; }
   paint(D);
-  const b = nearest(D), g = b ? b.gid : null;
-  if (g !== D.hl) { clearHL(); if (b) b.g.el.classList.add('snap-active'); D.hl = g; }
+  const bst = nearest(D), g = bst ? bst.gid : null;
+  if (g !== D.hl) { clearHL(); if (bst) bst.g.el.classList.add('snap-active'); D.hl = g; }
   if (v && !D.raf) D.raf = requestAnimationFrame(frame);
 }
 const onScrollDuringDrag = () => { if (D && !D.raf) D.raf = requestAnimationFrame(frame); };
+/* second finger anywhere = normal up/down page scroll while an item is held */
+let S = null;
+function sDown(e) { if (!D || e.pointerType !== 'touch' || e.pointerId === D.pid || S) return; S = { pid: e.pointerId, y: e.clientY }; }
+function sMove(e) { if (!S || e.pointerId !== S.pid) return; const dy = S.y - e.clientY; S.y = e.clientY; if (dy) window.scrollBy(0, dy); }
+function sEnd(e) { if (S && e.pointerId === S.pid) S = null; }
 function beginDrag(e, id, sx, sy) {
   const item = items[id], el = document.getElementById(id); if (!item || !el) return;
   const r = el.getBoundingClientRect(), w = el.offsetWidth, h = el.offsetHeight, s = tableScale();
@@ -442,7 +466,7 @@ function beginDrag(e, id, sx, sy) {
     if (item.type === 'napkin' && item.fold < 3) return;
     const gr = g.el.getBoundingClientRect(); cands.push({ gid, g, x: gr.left + gr.width / 2, y: gr.top + gr.height / 2 });
   });
-  D = { id, el, w, h, s, cands, pid: e.pointerId, hl: null, raf: 0, armT: e.clientY > 120, armB: e.clientY < window.innerHeight - 100, x: e.clientX, y: e.clientY, sy0: window.scrollY,
+  D = { id, el, w, h, s, cands, pid: e.pointerId, hl: null, raf: 0, armT: e.clientY > zoneH(), armB: e.clientY < window.innerHeight - zoneH(), lt: 0, hu: false, hd: false, x: e.clientX, y: e.clientY, sy0: window.scrollY,
         fx: r.width ? Math.min(1, Math.max(0, (sx - r.left) / r.width)) : .5, fy: r.height ? Math.min(1, Math.max(0, (sy - r.top) / r.height)) : .5 };
   if (hint) hint.classList.add('gone');
   el.classList.remove('do-fold-anim');
@@ -451,6 +475,11 @@ function beginDrag(e, id, sx, sy) {
   document.body.appendChild(el); paint(D);
   try { el.setPointerCapture(e.pointerId); } catch (_) {}
   window.addEventListener('scroll', onScrollDuringDrag, { passive: true });
+  S = null;
+  window.addEventListener('pointerdown', sDown, { passive: true });
+  window.addEventListener('pointermove', sMove, { passive: true });
+  window.addEventListener('pointerup', sEnd, { passive: true });
+  window.addEventListener('pointercancel', sEnd, { passive: true });
   window.addEventListener('pointermove', dMove, { passive: false });
   window.addEventListener('pointerup', dEnd, { passive: false });
   window.addEventListener('pointercancel', dEnd, { passive: false });
@@ -463,6 +492,9 @@ function dMove(e) {
 function dEnd(e) {
   if (!D || e.pointerId !== D.pid) return;
   window.removeEventListener('scroll', onScrollDuringDrag);
+  window.removeEventListener('pointerdown', sDown); window.removeEventListener('pointermove', sMove);
+  window.removeEventListener('pointerup', sEnd); window.removeEventListener('pointercancel', sEnd);
+  S = null; zUp.classList.remove('hot'); zDown.classList.remove('hot');
   window.removeEventListener('pointermove', dMove); window.removeEventListener('pointerup', dEnd); window.removeEventListener('pointercancel', dEnd);
   if (e.cancelable) e.preventDefault();
   const d = D; D = null; cancelAnimationFrame(d.raf);
